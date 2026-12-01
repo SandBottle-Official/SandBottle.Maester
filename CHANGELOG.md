@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1 — 2026-12-01
+
+### Fixes
+
+- A long meeting name in the top bar's picker no longer pushes the dropdown over the Task button and metro line; the picker is capped in width and the full name shows when you open it.
+
 ## 1.9.0 — 2026-11-08
 
 ### Features
