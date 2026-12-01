@@ -348,6 +348,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .top.with-metro::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;border-radius:1px;background:var(--phase);transition:background .6s}
 .top.with-metro .mark{font-size:0;gap:0}
 .top.with-metro:has([data-feature]) h1{display:none}
+/* select 天生撐到最長選項的寬度，會議名一長就壓到捷運線；完整名稱看下拉 */
+.top [data-feature]{flex:0 1 auto;min-width:120px;max-width:280px;text-overflow:ellipsis}
 .metro{flex:1;min-width:0;display:flex;align-items:center;gap:14px}
 .metro .empty{padding:0;font-size:14px}
 .metro-task{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--control);border-radius:var(--radius-control);background:none;color:var(--muted);font-size:13px;cursor:pointer}
