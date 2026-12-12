@@ -9,7 +9,7 @@ import { isNewerVersion, PLUGIN_ROOT, PLUGIN_VERSION } from './protocol.ts';
 // 備份檔記著原本的 statusline；off 表示使用者還原或自己換掉了，之後不再自動接上
 type StatusLine = { type?: string; command?: string; [key: string]: unknown };
 
-const settingsFile = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json');
+export const settingsFile = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json');
 const backupFile = () => path.join(maesterHome(), 'statusline.json');
 export const ourCommand = () => `node "${path.join(PLUGIN_ROOT, 'bin/maester.mjs')}" statusline`;
 const isOurs = (command: unknown) => typeof command === 'string' && /maester\.mjs" statusline$/.test(command);

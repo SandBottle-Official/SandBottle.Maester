@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { hasLegacyJson } from '../core/paths.ts';
+import { activeAdaptations } from '../core/adaptations.ts';
 import { openStore, type Store } from '../core/store.ts';
 import type { FeatureRow, PlannedTestOut } from '../core/types.ts';
 import { PLUGIN_ROOT } from '../server/protocol.ts';
+import { progressLine } from './progress.ts';
 import { phaseLine, type RedBy, STAGE_LABEL } from '../core/vocabulary.ts';
 
 function otherFeaturesLine(store: Store) {
@@ -30,10 +32,15 @@ function testLine(test: PlannedTestOut, redBy: RedBy) {
 }
 
 // 每個主題只印最新一筆：那是現在要照著寫的；歷史留在 DB
+// 每個 request 都要重讀、每次 compact 都重新注入：只印照著做需要的（主題、寫法、理由），原本的寫法留在 DB 與網頁
+const TIDY_THRESHOLD = 15;
 function adaptationLines(store: Store) {
-  const latest = [...new Map(store.adaptations().map(a => [a.topic, a])).values()];
-  return latest.length ? ['', '## 使用者的寫法（Maester 已照著調整，之後的測試與範例都照這個）',
-    ...latest.map(a => `- ${a.topic}：${a.user}（原本：${a.maester}${a.why ? `；因為 ${a.why}` : ''}）`)] : [];
+  const active = activeAdaptations(store.adaptations(), store.current()?.id ?? null);
+  if (!active.length) return [];
+  const tidy = active.length > TIDY_THRESHOLD
+    ? [`（共 ${active.length} 條，偏多：下一個 Task 交界時整理，見 forge skill 的「Keep the user's way short」）`] : [];
+  return ['', '## 使用者的寫法（Maester 已照著調整，之後的測試與範例都照這個）', ...tidy,
+    ...active.map(a => `- ${a.topic}：${a.user}${a.why ? `（因為 ${a.why}）` : ''}`)];
 }
 
 function planLines(store: Store, feature: FeatureRow) {
@@ -58,6 +65,28 @@ export function openEventsReminder(repo: string): string {
     if (!lines.length) return '';
     return [`Maester：「${feature!.name}」有網頁事件在等 AI，網頁會鎖住直到處理完。先在背景執行 \`node "${path.join(PLUGIN_ROOT, 'bin/maester.mjs')}" wait\` 領取，照 state spec 處理後 \`maester done <事件 id>\`。`,
       ...lines.slice(2)].join('\n');
+  } finally { store.close(); }
+}
+
+// PreCompact 的 stdout 是摘要指示：進度都在 maester.db，compact 後 hook 會重新注入，摘要只留 DB 裡沒有的
+export function compactInstructions(repo: string): string {
+  if (!progressLine(repo)) return '';
+  return [
+    '這個 session 在跑 Maester。會議決議、Task、測試、目前步驟與使用者的寫法都存在 .maester/maester.db，compact 後 hook 會重新注入目前步驟，摘要不必重述這些。',
+    '摘要只保留：處理中的 Maester 事件 id 與還沒做完的動作、背景 maester wait 的 task id、使用者在終端交代但還沒寫進 maester 的要求、還沒 commit 的改動檔案。',
+    '可以丟掉：council 各輪的辯論內容、讀過的程式碼、測試輸出、已完成步驟的細節。',
+  ].join('\n');
+}
+
+// compact 不換 process，背景的 wait 還在；只要讓 AI 知道現在在哪一步、照哪個 skill
+export function compactReminder(repo: string): string {
+  const line = progressLine(repo), store = line ? openStore(repo) : null;
+  if (!store) return '';
+  try {
+    const skill = store.current()?.stage === 'tdd' ? 'forge' : 'council';
+    // 使用者的寫法優先於 skill 預設，摘要被告知不必重述，所以一定要在這裡補回
+    return [`Maester：剛 compact 過，進度都在 maester.db。目前：${line}。照 ${skill} skill 繼續，需要細節時跑 \`maester show\`。背景的 \`maester wait\` 不受 compact 影響，還在跑就不要再開；已經結束才重新啟動。`,
+      ...adaptationLines(store)].join('\n');
   } finally { store.close(); }
 }
 

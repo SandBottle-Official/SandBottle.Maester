@@ -210,16 +210,22 @@ function road(v, P) {
   </nav>`;
 }
 
-// 每個主題最新一筆在上面，展開看調整歷史與臨時動議
+// 每個主題最新一筆在上面，展開看調整歷史與臨時動議；標出只在某個功能載入的決定、已併入別的主題的
 function yourWay(v) {
-  const topics = new Map();
-  for (const a of v.adaptations || []) topics.set(a.topic, [...(topics.get(a.topic) || []), a]);
+  const topics = new Map(), mergedInto = new Map();
+  for (const a of v.adaptations || []) {
+    topics.set(a.topic, [...(topics.get(a.topic) || []), a]);
+    for (const t of a.replaces || []) if (t !== a.topic) mergedInto.set(t, a.topic);
+    mergedInto.delete(a.topic);
+  }
   if (!topics.size) return '';
   const item = a => `<p>${esc(a.user)}</p><p class="was">原本：${esc(a.maester)}</p>${a.why ? `<p class="was">因為 ${esc(a.why)}</p>` : ''}
     ${a.council?.length ? `<p class="was">臨時動議</p>${a.council.map(c => `<div class="say"><span class="who">${esc(c.who)}</span> ${esc(c.text)}</div>`).join('')}` : ''}`;
   return `<h2>你的寫法</h2><div class="way">${[...topics].map(([topic, list]) => {
     const now = list.at(-1), before = list.slice(0, -1).reverse();
-    return `<details><summary><b>${esc(topic)}</b>${list.length > 1 ? `<span class="n">調整 ${list.length} 次</span>` : ''}</summary>${item(now)}
+    const tags = [list.length > 1 ? `調整 ${list.length} 次` : '', now.scope === 'feature' ? `只在功能 ${now.feature}` : '',
+      mergedInto.has(topic) ? `已併入「${mergedInto.get(topic)}」` : ''].filter(Boolean);
+    return `<details><summary><b>${esc(topic)}</b>${tags.map(t => `<span class="n">${esc(t)}</span>`).join('')}</summary>${item(now)}
       ${before.map(a => `<div class="earlier">${item(a)}</div>`).join('')}</details>`;
   }).join('')}</div>`;
 }

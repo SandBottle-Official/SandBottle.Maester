@@ -11,9 +11,9 @@ import { addProject, readKey } from '../server/projects.ts';
 import { autoInstallStatusline, originalCommand, repointStatusline, uninstallStatusline } from '../server/statusline.ts';
 import { repoRoot } from '../view/git.ts';
 import { progressLine } from '../view/progress.ts';
-import { openEventsReminder, showText } from '../view/show.ts';
+import { compactInstructions, compactReminder, openEventsReminder, showText } from '../view/show.ts';
 import { WRITE_COMMANDS } from './commands.ts';
-import { excludeFromGit, prepareRepo } from './prepare-repo.ts';
+import { applySessionDefaults, excludeFromGit, prepareRepo } from './prepare-repo.ts';
 
 const WAIT_INTERVAL_MS = 1000;
 const USAGE_EXIT_CODE = 2;
@@ -38,8 +38,11 @@ async function ensure(repo: string | null, isHook: boolean) {
   await ensureServer();
   if (repo && (!isHook || fs.existsSync(dataDir(repo)))) addProject(repo);
   if (!isHook || !repo || !fs.existsSync(dbPath(repo))) return;
+  if (process.env.CLAUDECODE) try { applySessionDefaults(repo); } catch {}
+  const source = hookSource();
   // A new process (startup/resume/clear, not compact) means the session that claimed a processing event is gone.
-  if (ORPHANING_SOURCES.has(hookSource())) withStore(repo, store => store.requeueProcessing());
+  if (ORPHANING_SOURCES.has(source)) withStore(repo, store => store.requeueProcessing());
+  if (source === 'compact') console.log(compactReminder(repo));
   // The hook's stdout becomes session context: without it a new session never learns the page is waiting on it.
   const reminder = openEventsReminder(repo);
   if (reminder) console.log(reminder);
@@ -56,6 +59,8 @@ async function open(repo: string | null) {
   prepareRepo(root);
   // 先建好 maester.db：還沒有會議時 maester wait 也要能等網頁的「新建會議」
   if (!hasLegacyJson(root)) withStore(root, () => null);
+  // 第一次在這個 repo 用時 SessionStart 還沒有 maester.db；設定檔會即時重新載入，這裡寫了當下 session 就生效
+  if (process.env.CLAUDECODE) try { applySessionDefaults(root); } catch {}
   await ensureServer();
   const url = workbenchUrl(root);
   if ((await ping())?.clients?.[root]) return console.log(`已經開著：${url}`);
@@ -145,6 +150,11 @@ async function run([command, ...args]: string[]) {
       return;
     }
     case 'show': return console.log(repo ? showText(repo) : '不在 git repo 裡');
+    case 'precompact': {
+      const text = repo ? compactInstructions(repo) : '';
+      if (text) console.log(text);
+      return;
+    }
     case 'migrate': return console.log(JSON.stringify(migrateLegacyJson(requireRepo(repo))));
     case 'wait': return waitForEvent(repo);
     case 'agent': return args.includes('--hook') ? forwardHook() : forwardStatusline(readStdin());

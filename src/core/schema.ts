@@ -35,7 +35,7 @@ CREATE TABLE events(id TEXT PRIMARY KEY, feature_id INTEGER NOT NULL REFERENCES 
 CREATE TABLE event_answers(event_id TEXT NOT NULL REFERENCES events(id), ord INTEGER NOT NULL, decision TEXT NOT NULL, value TEXT NOT NULL,
   free INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE adaptations(id INTEGER PRIMARY KEY, topic TEXT NOT NULL, stage TEXT, feature_id INTEGER REFERENCES features(id), test_id INTEGER,
-  maester_way TEXT NOT NULL, user_way TEXT NOT NULL, why TEXT, council TEXT, created_at TEXT NOT NULL);
+  maester_way TEXT NOT NULL, user_way TEXT NOT NULL, why TEXT, council TEXT, created_at TEXT NOT NULL, scope TEXT NOT NULL DEFAULT 'repo', replaces TEXT);
 `;
 
 const UPGRADES: Record<number, string> = {
@@ -49,10 +49,24 @@ const UPGRADES: Record<number, string> = {
   7: 'ALTER TABLE events ADD COLUMN scope TEXT;',
 };
 
+// 只加有預設值的欄位、舊版照樣能讀寫的改動不升 user_version：升了，更新時還開著的舊版 session（背景 wait）與退版都會打不開 DB
+const ADDITIVE_COLUMNS: [table: string, column: string, definition: string][] = [
+  ['adaptations', 'scope', "TEXT NOT NULL DEFAULT 'repo'"],
+  ['adaptations', 'replaces', 'TEXT'],
+];
+
+function addMissingColumns(connection: DatabaseSync) {
+  for (const [table, column, definition] of ADDITIVE_COLUMNS) {
+    const columns = (connection.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(c => c.name);
+    if (!columns.includes(column)) connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
+
 export function migrateSchema(connection: DatabaseSync, version: number) {
   if (version === 0) {
     connection.exec(`BEGIN; ${DDL}; PRAGMA user_version = ${SCHEMA}; COMMIT;`);
     return;
   }
   for (let from = version; from < SCHEMA; from++) connection.exec(`BEGIN; ${UPGRADES[from]} PRAGMA user_version = ${from + 1}; COMMIT;`);
+  addMissingColumns(connection);
 }

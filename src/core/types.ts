@@ -129,9 +129,10 @@ export type PhaseInput = {
 export type StepProblem = { title: string; why?: string; fix?: string; output?: string };
 
 // 使用者的寫法跟 Maester 不同時的調整；council 是臨時動議各大師的一句話
-export type AdaptationInput = { topic?: string; stage?: string | null; test?: number | string | null; maester?: string; user?: string; why?: string | null; council?: { who: string; text: string }[] | null };
+export type AdaptationScope = 'repo' | 'feature';
+export type AdaptationInput = { topic?: string; stage?: string | null; test?: number | string | null; maester?: string; user?: string; why?: string | null; council?: { who: string; text: string }[] | null; scope?: AdaptationScope; replaces?: string[]; feature?: number | string | null };
 
-export type AdaptationOut = { id: number; topic: string; stage: string | null; feature: number | null; test: number | null; maester: string; user: string; why: string | null; council: { who: string; text: string }[] | null; createdAt: string };
+export type AdaptationOut = { id: number; topic: string; stage: string | null; feature: number | null; test: number | null; maester: string; user: string; why: string | null; council: { who: string; text: string }[] | null; createdAt: string; scope: AdaptationScope; replaces: string[] };
 
 export type CompleteInput = { test?: number | string; sha?: string };
 

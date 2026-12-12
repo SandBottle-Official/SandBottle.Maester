@@ -66,7 +66,7 @@ DISCOVER → ROUND ⇄ CODEX_REVIEW → CANDIDATE_DESIGNS → USER_DIRECTION
 
 ## Follow the user's way
 
-Read the 「使用者的寫法」 section of `maester show` before Discover; it overrides this skill's naming and style defaults. When the user's terms, Rule wording, Task granularity or test naming differ from what the council proposed, adopt theirs and record it with `maester adapt`, as described in forge's 「Follow the user's way」. This never relaxes a Hard Gate.
+Read the 「使用者的寫法」 section of `maester show` before Discover; it overrides this skill's naming and style defaults. When the user's terms, Rule wording, Task granularity or test naming differ from what the council proposed, adopt theirs and record it with `maester adapt`, as described in forge's 「Follow the user's way」: `scope: "repo"` for a habit that holds in any feature (terms, naming, Task granularity), `scope: "feature"` for a decision about this feature only, and reuse an existing topic when it is about the same thing. This never relaxes a Hard Gate.
 
 ## Step 1 — Discover
 

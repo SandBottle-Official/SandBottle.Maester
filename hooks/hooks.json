@@ -35,6 +35,17 @@
           }
         ]
       }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/maester.mjs\" precompact --hook",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

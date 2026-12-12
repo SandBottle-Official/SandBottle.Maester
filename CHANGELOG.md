@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- In a Maester repo, the SessionStart hook sets two session defaults in `.claude/settings.local.json` (kept out of git), each only when you have not set it at any level: `promptCacheTtl: "1h"`, so the cache does not expire while you write the green code (subscriptions already default to one hour), and `autoCompactWindow: 200000`, so a long session compacts on its own. On 21 real sessions, compacting at 200k would have saved about 47% of the tokens (counting the rewrite of the new context after each compaction), more than clearing by hand after every test (45%), with nothing for you to do.
+- Before a compaction, a PreCompact hook tells the summary to keep only what `maester.db` does not hold (the event being handled, the background `wait`, unsaved requests and uncommitted files); after it, the SessionStart hook tells the AI the current step and which skill to follow. The background `wait` keeps running through a compaction.
+- The user's way stays short as it grows. Each `adapt` has a `scope`: `repo` for a habit that holds in any feature (the default, and what existing entries become), `feature` for a decision about one feature, loaded only while that feature is current. `replaces` merges older topics into one, and `feature` files a re-recorded decision under the feature it came from. `show` and the post-compaction note print only `topic：user's way（because …）`; what Maester did before stays in the database and on the page, which now marks feature-only and merged topics. When more than 15 entries are active, `show` asks the AI to tidy them at the next Task boundary. The two new columns are added in place without raising the database version, so a session still running the previous version (its background `wait`) and a downgrade keep working on the same `maester.db`. On JewelCloud's 42 entries this cuts what every request rereads from 19.6KB to 3.6KB (11 entries while working on feature 12).
+- - `node scripts/token-report.ts` reads your Claude Code transcripts and reports the cost per Maester event, what fills the context, and how much a one-hour cache, auto-compaction and `/clear` would save on those same sessions (`--sessions`, `--since`, `--project`, `--detail <category>`).
+
 ## 1.9.1 — 2026-12-01
 
 ### Fixes

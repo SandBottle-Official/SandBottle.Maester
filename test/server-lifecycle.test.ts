@@ -139,8 +139,13 @@ describe('server 生命週期', () => {
     const id = submit(S, 'tests_ran').id;
     S.ok(['wait']);
 
+    S.ok(['adapt'], { topic: '測試命名', maester: 'R01_情境_結果', user: 'should_結果_when_情境', why: '團隊慣例' });
     const compacted = hook('compact');
     assert.match(compacted.stdout, new RegExp(`${id} tests_ran（處理中）`));
+    assert.match(compacted.stdout, /剛 compact 過[\s\S]*Task .* · 1／[\s\S]*forge skill[\s\S]*wait/);
+    assert.match(compacted.stdout, /使用者的寫法[\s\S]*測試命名：should_結果_when_情境/);
+    assert.doesNotMatch(hook('startup').stdout, /剛 compact 過/);
+    S.ok(['wait']);
     assert.equal(S.view().processing.length, 1);
 
     const started = hook('startup');
