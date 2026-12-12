@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { messageOf, reject } from '../core/errors.ts';
 import { dataDir, dbPath, hasLegacyJson, port } from '../core/paths.ts';
 import { openStore, type Store } from '../core/store.ts';
+import { ingestTranscript } from '../core/usage.ts';
 import { migrateLegacyJson } from '../migrate/legacy-json.ts';
 import { adoptLegacyData, adoptLegacyHome } from '../migrate/legacy-workbench.ts';
 import { ensureServer, openerFor, ping, postAgent } from '../server/client.ts';
@@ -101,11 +102,20 @@ async function forwardStatusline(text: string) {
   await postAgent(repo ?? '', readKey(), text);
 }
 
-// SDK／stream-json 模式不跑 statusline，所以 hook 一律從 transcript 估 context；statusline 剛回報過時 server 會忽略這份
+// SDK／stream-json 模式不跑 statusline，所以 hook 一律從 transcript 估 context；statusline 剛回報過時 server 會忽略這份。
+// 同一個 hook 順便把 usage 增量寫進 maester.db（Token 可觀測性）：本地程式執行、不印任何東西、不經 AI，所以不耗 token。
+// 寫入失敗靜默跳過，cursor 沒前進，下一輪 hook 會重試，絕不阻擋使用者工作。
 async function forwardHook() {
   const input = JSON.parse(readStdin() || '{}');
   const repo = repoRoot(input.cwd || process.cwd());
   if (!repo || !fs.existsSync(dataDir(repo)) || !input.transcript_path) return;
+  try {
+    const store = openStore(repo);
+    if (store) {
+      try { ingestTranscript(store, String(input.transcript_path)); }
+      finally { store.close(); }
+    }
+  } catch { /* 可觀測性寫入失敗不影響工作流程 */ }
   const info = statuslineFromTranscript(tailOf(input.transcript_path));
   if (info) await postAgent(repo, readKey(), JSON.stringify({ ...info, source: 'hook' }));
 }

@@ -20,7 +20,7 @@ const RT_STAGES = [['DISCOVER', '探索'], ['ROUND', '圓桌會議'], ['CODEX_RE
 let view = null;
 let connected = false;
 // 使用者在看哪裡：mode 'tdd' | 'rt'；rt 是畫布上的圓桌階段（null 表示目前階段）；task 是畫布上的 Task；step 是右側的測試（null 表示目前這一步）
-const ui = { mode: null, task: null, step: null, rt: null, tab: 'green', draft: {}, unlocked: new Set(), folds: {} };
+const ui = { mode: null, task: null, step: null, rt: null, tab: 'green', draft: {}, unlocked: new Set(), folds: {}, tokenScope: 'all', tokenFilter: 'all', tokenStep: null };
 ui.roadOpen = false; // draft：還沒送出的裁決 { 題目 id: { value, free } }；roadOpen：左側抽屜
 ui.ref = null; // 參考 modal 開著哪一頁：'lesson'（這一步學什麼）、'spec'（規格）
 
@@ -154,7 +154,7 @@ function topBar(v, refs = '', middle = '') {
     ${v.features?.length > 1 ? `<select class="btn" data-feature aria-label="切換功能">${v.features.map(f => `<option value="${f.id}" ${f.id === v.featureId ? 'selected' : ''}>${esc(f.name)}${f.current ? '（目前）' : f.stage === 'done' ? '（已完成）' : ''}</option>`).join('')}</select>` : ''}
     ${middle}
     <div class="right">
-      ${refs}<span class="agent-slot">${agentChip(v.agent)}</span>${usageButton(v)}
+      <button class="btn ref" data-token-mode aria-pressed="${ui.mode === 'tokens'}" title="Token 可觀測性：消耗熱點、異常與快取命中">Token</button>${refs}<span class="agent-slot">${agentChip(v.agent)}</span>${usageButton(v)}
       <span class="sync ${connected ? '' : 'off'}" title="${connected ? '已同步' : 'server 斷線，重連中'}"><span class="dot"></span>${connected ? '已同步' : '重連中'}</span>
       <button class="icon" data-theme-to="${dark ? 'violet' : 'dark'}" aria-label="${dark ? '切換成白紫主題' : '切換成深色主題'}" title="${dark ? '白紫' : '深色'}">${dark
         ? '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>'
@@ -463,6 +463,93 @@ function rtStep(v) {
 // 換了分頁或換了一步才播分頁的進場動畫；SSE 重畫同一頁不重播
 let lastTabKey;
 
+
+/* ---------- Token 可觀測性 ---------- */
+// 資料來自本地 server 讀 maester.db 計算，不經 AI、不耗 token；只在打開分頁或按重新整理時載入
+let tokenData = null, tokenError = '';
+async function loadTokens() {
+  try {
+    const scope = ui.tokenScope === 'feature' && view?.featureId ? `&scope=feature&feature=${view.featureId}` : '';
+    const r = await fetch(`/api/tokens?key=${encodeURIComponent(KEY)}&repo=${encodeURIComponent(REPO)}${scope}`);
+    if (!r.ok) throw new Error(`讀取失敗（${r.status}）`);
+    tokenData = await r.json();
+    tokenError = '';
+  } catch (e) { tokenError = e.message || '讀取失敗'; }
+  if (ui.mode === 'tokens') render();
+}
+const fmtK = n => n == null ? '—' : Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M`
+  : Math.abs(n) >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n));
+const fmtPct = n => n == null ? '—' : `${Math.round(n * 100)}%`;
+const fmtTime = iso => iso ? new Date(iso).toLocaleString('zh-Hant', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+function tokenPage(v) {
+  const head = `<section class="token-head"><div><h2>Token 消耗在哪裡</h2>
+    <p class="token-sub">等價 input token（不是帳單金額）· 實測、換算、反事實估計分開標示 · 本地計算，不耗 token</p></div>
+    <div class="token-tools">
+      <button class="btn" data-token-scope="all" aria-pressed="${ui.tokenScope === 'all'}">整個 repo</button>
+      <button class="btn" data-token-scope="feature" aria-pressed="${ui.tokenScope === 'feature'}" ${v.featureId ? '' : 'disabled'}>目前會議</button>
+      <button class="btn" data-token-filter="all" aria-pressed="${ui.tokenFilter === 'all'}">全部</button>
+      <button class="btn" data-token-filter="save" aria-pressed="${ui.tokenFilter === 'save'}">只看節省</button>
+      <button class="btn" data-token-filter="bad" aria-pressed="${ui.tokenFilter === 'bad'}">只看異常</button>
+      <button class="btn" data-token-refresh>重新整理</button>
+    </div></section>`;
+  if (tokenError) return `<main class="token-page">${head}<p class="banner">${esc(tokenError)}</p></main>`;
+  if (!tokenData) return `<main class="token-page">${head}<p class="empty">讀取中…</p></main>`;
+  const d = tokenData, s = d.summary;
+  if (!s || !s.requests) return `<main class="token-page">${head}<div class="empty"><h2>還沒有 token 紀錄</h2>
+    <p>更新到這版後，Claude Code 的 hook 會在本地把 usage 寫進 maester.db，跑幾步之後這裡就會有資料。Codex 目前沒有 usage 來源，不會顯示假的 0。</p></div></main>`;
+  const kpi = (label, tag, value, note) => `<div class="token-kpi"><small>${label} <span class="token-tag ${tag[1]}">${tag[0]}</span></small><b>${value}</b><span>${note}</span></div>`;
+  const maxContext = Math.max(...d.requests.map(r => r.context), 1);
+  const bars = d.requests.slice(-80).map(r => `<span class="token-bar ${r.kind}" style="height:${Math.max(4, r.context / maxContext * 100)}%"
+    title="${esc(`${fmtTime(r.at)} · context ${fmtK(r.context)} · 命中 ${fmtPct(r.hitRate)} · cache read ${fmtK(r.cacheRead)} · write ${fmtK(r.write5m + r.write1h)}`)}"></span>`).join('');
+  const mech = [
+    ['快取命中（換算）', s.cacheSavingEquivalent, 'var(--green)'],
+    ['Auto-compact（估計）', s.compactSavingEstimate, 'var(--blue)'],
+    ['1h TTL 救回（估計）', s.ttlSavingEstimate, 'var(--link)'],
+  ];
+  const mechMax = Math.max(...mech.map(m => m[1]), 1);
+  const steps = d.steps.map((step, i) => ({ step, i })).filter(({ step }) =>
+    ui.tokenFilter === 'all' || (ui.tokenFilter === 'save' ? step.cacheSaving > 0 : (step.hitRate ?? 1) < 0.5));
+  const selected = d.steps[ui.tokenStep] || null;
+  return `<main class="token-page">${head}
+    <section class="token-kpis">
+      ${kpi('快取命中率', ['實測', 'real'], fmtPct(s.hitRate), `cache read ${fmtK(s.cacheRead)}`)}
+      ${kpi('快取等價節省', ['換算', 'eq'], fmtK(s.cacheSavingEquivalent), 'read × 0.9')}
+      ${kpi('1h TTL 救回', ['估計', 'est'], `${s.ttlRescued} 次`, `估計省 ${fmtK(s.ttlSavingEstimate)}`)}
+      ${kpi('Auto-compact', ['估計', 'est'], `${s.compactions} 次`, `估計省 ${fmtK(s.compactSavingEstimate)}`)}
+      ${kpi('實際等價成本', ['換算', 'eq'], fmtK(s.actualEquivalent), `${s.requests} requests · ${s.sessions} sessions`)}
+      ${kpi('固定前綴', ['估計', 'est'], fmtK(s.fixedPrefixEstimate), 'system prompt＋工具定義等，原文拿不到')}
+    </section>
+    <div class="token-grid">
+      <section class="token-panel"><h3>每次 request 的 context 與快取狀態</h3><div class="token-chart">${bars}</div>
+        <p class="token-note"><i class="token-dot hit"></i>命中 <i class="token-dot write"></i>寫入 <i class="token-dot ttl-rescued"></i>TTL 救回 <i class="token-dot expired"></i>過期重寫 · context 峰值 ${fmtK(s.peakContext)}</p></section>
+      <section class="token-panel"><h3>靠什麼省的（分開列，不重複加總）</h3>
+        ${mech.map(m => `<div class="token-mech"><span>${m[0]}</span><b>${fmtK(m[1])}</b><div class="token-track"><div style="width:${m[1] / mechMax * 100}%;background:${m[2]}"></div></div></div>`).join('')}
+        <p class="token-note">subagent 等價成本 ${fmtK(s.subagentEquivalent)}；未歸屬 ${s.unattributed} 筆（更新前的歷史）。</p></section>
+    </div>
+    <div class="token-grid">
+      <section class="token-panel"><h3>消耗熱點：context 被什麼佔掉（內容 × 被重讀次數）</h3>
+        ${d.categories.length ? d.categories.slice(0, 8).map(c => `<div class="token-mech"><span>${esc(c.category)}（${c.count} 次）</span><b>${fmtPct(c.share)}</b><div class="token-track"><div style="width:${c.share * 100}%;background:var(--amber)"></div></div></div>`).join('')
+          : '<p class="token-note">還沒有內容分類資料。</p>'}</section>
+      <section class="token-panel"><h3>異常：哪裡多消耗了</h3>
+        ${d.anomalies.length ? d.anomalies.slice(0, 8).map(a => `<div class="token-anomaly"><span>${esc(fmtTime(a.at))}</span><p>${esc(a.detail)}</p><b>${fmtK(a.impact)}</b></div>`).join('')
+          : '<p class="token-note">目前沒有偵測到異常。</p>'}</section>
+    </div>
+    <section class="token-panel"><h3>每一步發生了什麼</h3><div class="token-scroll"><table class="token-table">
+      <thead><tr><th>時間</th><th>步驟</th><th>requests</th><th>命中率</th><th>實際成本</th><th>快取節省</th><th>歸屬</th></tr></thead>
+      <tbody>${steps.map(({ step, i }) => `<tr data-token-step="${i}" class="${i === ui.tokenStep ? 'sel' : ''}" tabindex="0">
+        <td>${esc(fmtTime(step.at))}</td><td>${esc(step.label)}</td><td>${step.requests}</td><td>${fmtPct(step.hitRate)}</td>
+        <td>${fmtK(step.cost)}</td><td class="token-save">${fmtK(step.cacheSaving)}</td>
+        <td><span class="token-tag ${step.attribution === 'snapshot' ? 'real' : 'est'}">${step.attribution === 'snapshot' ? '快照' : '未歸屬'}</span></td></tr>`).join('')
+        || '<tr><td colspan="7">這個篩選下沒有步驟</td></tr>'}</tbody></table></div>
+      ${selected ? `<div class="token-detail"><b>${esc(selected.label)}</b><br>
+        ${selected.requests} 個 request，實際等價成本 ${fmtK(selected.cost)}，cache read ${fmtK(selected.cacheRead)}，
+        命中率 ${fmtPct(selected.hitRate)}，快取等價節省 ${fmtK(selected.cacheSaving)}（read × 0.9）。
+        ${selected.attribution === 'snapshot' ? '歸屬是寫入當下 DB 狀態的快照。' : '這是更新前回填的歷史，沒有步驟歸屬，不硬猜。'}</div>` : ''}
+    </section>
+    <p class="token-note">資料只存原始計數與去敏分類，不存 prompt、tool 結果或完整指令。費率假設：input 1、cache write 5m 1.25、1h 2、cache read 0.1、output 5。</p>
+  </main>`;
+}
+
 /* ---------- render ---------- */
 function render() {
   if (!REPO) return renderProjects();
@@ -473,7 +560,7 @@ function render() {
   // 進到新的一步、新的階段或出了要調整的事時，畫面跳回目前這一步；分頁跟著切：紅、綠看測試，重構看重構方向
   const stepKey = `${v.featureId}|${v.state?.stage}|${v.state?.roundtable?.state}|${P.cur ? `${P.cur.testId}:${P.cur.phase}:${P.cur.problem?.title ?? ''}` : ''}`;
   if (stepKey !== lastStep) {
-    if (lastStep !== undefined) Object.assign(ui, { mode: null, task: null, step: null, rt: null });
+    if (lastStep !== undefined && ui.mode !== 'tokens') Object.assign(ui, { mode: null, task: null, step: null, rt: null });
     ui.tab = P.cur?.phase || 'green';
     lastStep = stepKey;
   }
@@ -486,6 +573,10 @@ function render() {
   if (!ui.mode) {
     queueMicrotask(placeMeetingComposer);
     app.innerHTML = topBar(v) + err + `<div class="empty"><h2>開一場新會議</h2><p>寫下要討論的功能，AI 會召開臨時動議；過往會議在左上角的清單裡。</p>${newMeetingButton()}</div>` + (ui.meetingOpen ? meetingModal() : '');
+    return;
+  }
+  if (ui.mode === 'tokens') {
+    app.innerHTML = topBar(v) + err + tokenPage(v) + (ui.roadOpen ? road(v, P) : '');
     return;
   }
   const viewing = ui.step && P.status(P.tasks.findIndex(t => +t.id === +ui.step.task), ui.step.test) === 'done';
@@ -548,8 +639,18 @@ app.addEventListener('click', e => {
     }
     return render();
   }
+  const tokenRow = /** @type {HTMLElement | null} */ (target.closest('tr[data-token-step]'));
+  if (tokenRow) { ui.tokenStep = +tokenRow.dataset.tokenStep; return render(); }
   const t = target.closest('button');
   if (!t || t.disabled) return;
+  if ('tokenMode' in t.dataset) {
+    if (ui.mode === 'tokens') { ui.mode = null; return render(); }
+    ui.mode = 'tokens'; render(); return loadTokens();
+  }
+  if (t.dataset.tokenScope) { ui.tokenScope = t.dataset.tokenScope; render(); return loadTokens(); }
+  if (t.dataset.tokenFilter) { ui.tokenFilter = t.dataset.tokenFilter; return render(); }
+  if (t.dataset.tokenStep !== undefined && t.dataset.tokenStep !== '') { ui.tokenStep = +t.dataset.tokenStep; return render(); }
+  if ('tokenRefresh' in t.dataset) return loadTokens();
   if ('roadToggle' in t.dataset) { ui.roadOpen = !ui.roadOpen; return render(); }
   if (t.dataset.ref) { ui.ref = t.dataset.ref; return render(); }
   if ('closeRef' in t.dataset) { ui.ref = null; return render(); }

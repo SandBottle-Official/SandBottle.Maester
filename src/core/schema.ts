@@ -62,11 +62,31 @@ function addMissingColumns(connection: DatabaseSync) {
   }
 }
 
+// Token 可觀測性的表是 additive：新版打開舊 DB 自動建表、不升 user_version，
+// 舊版 session 與退版照樣能開同一個 DB（只是看不到 Token 分頁），使用者更新不用做任何遷移。
+function addUsageTables(connection: DatabaseSync) {
+  connection.exec(`
+CREATE TABLE IF NOT EXISTS usage_requests(message_id TEXT PRIMARY KEY, session_id TEXT, ts TEXT NOT NULL, model TEXT,
+  input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, cache_read_tokens INTEGER NOT NULL,
+  cache_write_5m INTEGER NOT NULL, cache_write_1h INTEGER NOT NULL, is_sidechain INTEGER NOT NULL DEFAULT 0,
+  kind TEXT NOT NULL DEFAULT 'request', feature_id INTEGER, test_id INTEGER, phase TEXT, event_id TEXT,
+  attribution TEXT NOT NULL DEFAULT 'unattributed', source TEXT NOT NULL DEFAULT 'transcript', parser_version INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS usage_requests_ts ON usage_requests(ts);
+CREATE INDEX IF NOT EXISTS usage_requests_feature ON usage_requests(feature_id, ts);
+CREATE TABLE IF NOT EXISTS usage_items(item_key TEXT PRIMARY KEY, session_id TEXT, ts TEXT NOT NULL,
+  category TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', tokens INTEGER NOT NULL, parser_version INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS usage_items_ts ON usage_items(ts);
+CREATE TABLE IF NOT EXISTS usage_cursors(transcript_key TEXT PRIMARY KEY, offset INTEGER NOT NULL,
+  size INTEGER NOT NULL, mtime_ms INTEGER NOT NULL, updated_at TEXT NOT NULL);`);
+}
+
 export function migrateSchema(connection: DatabaseSync, version: number) {
   if (version === 0) {
     connection.exec(`BEGIN; ${DDL}; PRAGMA user_version = ${SCHEMA}; COMMIT;`);
+    addUsageTables(connection);
     return;
   }
   for (let from = version; from < SCHEMA; from++) connection.exec(`BEGIN; ${UPGRADES[from]} PRAGMA user_version = ${from + 1}; COMMIT;`);
   addMissingColumns(connection);
+  addUsageTables(connection);
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0 — 2026-12-12
+
+### Features
+
+- Token observability in the workbench: a new **Token** tab shows where tokens are actually consumed — per-request context and cache hits, per-step cost, what fills the context (content × how often it is reread), anomalies such as cache-expiry rewrites, oversized tool results and repeated reads, and how much the prompt cache, the one-hour TTL and auto-compaction each save. Measured numbers, equivalent-token conversions and counterfactual estimates are labelled separately, so an estimate never poses as a measurement.
+- Usage history is recorded locally with no token cost: the existing PostToolUse/Stop hook incrementally parses the Claude Code transcript on your machine and writes only raw counters (input/output/cache read/cache write), timestamps, model and a sanitized content category into `maester.db` — never prompts, tool results or full commands, and never through the AI. Writes are deduplicated by message id, attribution is a snapshot of the database state at write time, and older backfilled history is marked unattributed instead of being guessed into the current step.
+- Updating needs no migration step: the usage tables are additive and the database version is not raised, so a session still running the previous version (its background `wait`) and a downgrade keep working on the same `maester.db`. Existing history backfills gradually over subsequent hooks. Codex has no usage source yet, so the tab says so instead of showing a fake zero.
+
 ## 1.10.0 — 2026-12-12
 
 ### Changes
