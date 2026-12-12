@@ -148,6 +148,19 @@ describe('事件', () => {
     assert.deepEqual(S.view().state.roundtable.decisions.map((d: any) => d.answer), ['A', '跟著專案']);
     assert.deepEqual(S.ok(['wait']).payload, { answers });
   });
+
+  test('AI處理事件途中問問題_網頁照樣能回答_不必等那個事件done', () => {
+    const S = scenario();
+    S.start();
+    submit(S, 'prompt', { text: '這個欄位要不要必填？' });
+    const handling = S.ok(['wait']);
+    S.ok(['ask'], { code: 'd1', question: '必填還是選填？' });
+    const answers = [{ decision: 'd1', value: '必填' }];
+    submit(S, 'answer', { answers });
+    assert.equal(S.view().state.roundtable.decisions[0].answer, '必填');
+    assert.deepEqual(S.ok(['wait']).payload, { answers });
+    assert.deepEqual(S.view().processing.map((e: any) => e.id).includes(handling.id), true);
+  });
 });
 
 describe('跑測試的範圍', () => {

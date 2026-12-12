@@ -21,6 +21,14 @@ function filesUnder(dir: string): string[] {
 }
 
 describe('skills', () => {
+  test('Skeptic用codex_CLI時關掉stdin_否則codex一直等stdin結束而卡住', () => {
+    const skeptic = fs.readFileSync(path.join(SKILLS_ROOT, 'council', 'references', 'skeptic.md'), 'utf8');
+    const code = (skeptic.match(/```[\s\S]*?```/g) ?? []).join('\n');
+    const commands = code.match(/codex exec[^\n]*/g) ?? [];
+    assert.ok(commands.length, 'skeptic.md 要寫明 codex exec 的呼叫方式');
+    for (const command of commands) assert.match(command, /<\s*\/dev\/null/, command);
+  });
+
   test('every_skill_has_frontmatter_name_and_description', () => {
     for (const name of SKILL_NAMES) {
       const meta = frontmatter(name);

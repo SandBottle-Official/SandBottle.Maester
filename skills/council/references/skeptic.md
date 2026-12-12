@@ -8,7 +8,13 @@ Unchallenged assumptions, happy-path bias, boundaries, concurrency, duplicates a
 
 ## Who plays it (first available wins)
 
-1. **In Claude Code with Codex available**: the Codex MCP tool or the `codex:codex-rescue` agent as an independent reviewer.
+1. **In Claude Code with Codex available**: the Codex MCP tool or the `codex:codex-rescue` agent as an independent reviewer. When calling the CLI directly, write the brief to a file and run it in the background with stdin closed, then read the output file when the task finishes:
+
+   ```bash
+   codex exec -s read-only -C <repo> -o <review.md> "Read <brief.md> and follow it." < /dev/null > <codex.log> 2>&1
+   ```
+
+   `< /dev/null` is required: `codex exec` appends piped stdin to the prompt and waits for it to end, and the Bash tool's stdin never ends, so without it Codex stops at 「Reading additional input from stdin…」 and never starts the review.
 2. **Otherwise, and always in Codex**: a fresh subagent with no access to the council transcript, briefed only with the inputs below.
 3. **If no independent reviewer can run**: the current model switches into the Skeptic role, assumes the design is wrong, and builds counterexamples without lowering the bar because the masters agree.
 

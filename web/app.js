@@ -408,7 +408,7 @@ function tddStep(v, P) {
       ${s.story ? `<p class="lede">${esc(s.story)}</p>` : ''}
     </section>
     ${problemCard(s.problem)}
-    ${openDecisions.length && !v.readonly ? decisionCards(openDecisions, lock) : ''}
+    ${openDecisions.length && !v.readonly ? decisionCards(openDecisions) : ''}
     ${codeTabs(s, ph)}
     ${s.ruleRef ? gwt(v, s.ruleRef) : ''}
     <details class="fold" data-fold="changes" ${ui.folds.changes ? 'open' : ''}><summary>這一輪你改了<span class="sum">${changed.length ? `${changed.length} 個檔案` : '還沒有'}</span></summary>${files(changed)}<p class="note">只算產品碼；測試碼不算在內。</p></details>
@@ -439,11 +439,12 @@ function rtCanvas(v) {
   return `<main class="panel canvas"><div class="spine"><p class="where">${esc(name)}</p>${docs.map(f => RT_DOC[f.kind](f)).join('') || '<p class="empty">這個階段還沒有文字紀錄。</p>'}</div></main>`;
 }
 
-// 等使用者裁決的題目：臨時動議與 TDD 中途的選擇都用這一塊，在網頁上就能選
-const decisionCards = (open, lock) => `<section><h3>等你裁決</h3>${open.map(d => `<div class="decision"><p class="q">${esc(d.question)}</p>
-      <div class="opts">${(d.options || []).map(o => `<button class="opt${!ui.draft[d.id]?.free && ui.draft[d.id]?.value === o.label ? ' on' : ''}" data-answer="${esc(d.id)}" data-value="${esc(o.label)}" ${lock ? 'disabled' : ''}>${esc(o.label)}${o.by ? `<span class="who">${esc(o.by)}</span>` : ''}</button>`).join('')}</div>
-      ${d.freeText !== false ? `<textarea data-free="${esc(d.id)}" placeholder="或寫下你的想法…" ${lock ? 'disabled' : ''}>${esc(ui.draft[d.id]?.free ? ui.draft[d.id].value : '')}</textarea>` : ''}
-    </div>`).join('')}${(() => { const n = open.filter(d => ui.draft[d.id]).length; return `<button class="primary" style="margin-top:12px;width:100%" data-send-all ${lock || !n ? 'disabled' : ''}>送出裁決（${n}／${open.length}）</button>`; })()}</section>`;
+// 等使用者裁決的題目：臨時動議與 TDD 中途的選擇都用這一塊，在網頁上就能選。
+// 不跟著「AI 處理中」鎖：AI 常在處理事件的途中 ask 再等回答，鎖了就兩邊互等；server 收到回答即記下、題目移走，不會重送
+const decisionCards = open => `<section><h3>等你裁決</h3>${open.map(d => `<div class="decision"><p class="q">${esc(d.question)}</p>
+      <div class="opts">${(d.options || []).map(o => `<button class="opt${!ui.draft[d.id]?.free && ui.draft[d.id]?.value === o.label ? ' on' : ''}" data-answer="${esc(d.id)}" data-value="${esc(o.label)}">${esc(o.label)}${o.by ? `<span class="who">${esc(o.by)}</span>` : ''}</button>`).join('')}</div>
+      ${d.freeText !== false ? `<textarea data-free="${esc(d.id)}" placeholder="或寫下你的想法…">${esc(ui.draft[d.id]?.free ? ui.draft[d.id].value : '')}</textarea>` : ''}
+    </div>`).join('')}${(() => { const n = open.filter(d => ui.draft[d.id]).length; return `<button class="primary" style="margin-top:12px;width:100%" data-send-all ${!n ? 'disabled' : ''}>送出裁決（${n}／${open.length}）</button>`; })()}</section>`;
 
 function rtStep(v) {
   const rt = v.state?.roundtable || {}, lock = busy(v), decisions = rt.decisions || [];
@@ -452,7 +453,7 @@ function rtStep(v) {
   const stage = RT_STAGES.find(([k]) => k === rt.state)?.[1] || '臨時動議';
   return `<aside class="panel step">${busyBar(v)}
     <section class="head"><p class="where">臨時動議${rt.scale ? ` · ${esc(rt.scale)}` : ''}${live ? '' : ' · 已完成'}</p><h2>${esc(live ? stage : '臨時動議紀錄')}</h2>${live && rt.note ? `<p class="lede">${esc(rt.note)}</p>` : ''}</section>
-    ${live && open.length ? decisionCards(open, lock) : ''}
+    ${live && open.length ? decisionCards(open) : ''}
     ${answered.length ? `<section><h3>你的裁決</h3>${answered.map(d => `<div class="decision"><p class="q" style="font-size:16px">${esc(d.question)}</p><p>${esc(d.answer)}</p></div>`).join('')}</section>` : ''}
     ${dt ? `<section><h3>Decision Table</h3>${dtTable(dt)}</section>` : ''}
   </aside>${dock(v, live && rt.state === 'USER_APPROVAL' ? `<button class="primary" data-ev="approve_design" ${lock ? 'disabled' : ''}>設計確定，開始拆 Task</button>` : live ? '' : '<button class="second" data-back>回到目前這一步</button>',
