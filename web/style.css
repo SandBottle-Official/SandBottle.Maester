@@ -422,3 +422,44 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tdd .step section.code-cols{padding:8px 24px 20px}
 .tdd .step .code pre{line-height:1.6}
 .code pre.shiki .line:empty::after{content:"\200b"}
+
+/* Token 可觀測性：顏色全部走主題變數，深色（紫銀）與白紫都可讀 */
+.token-page{height:calc(100vh - 52px);overflow:auto;padding:10px;display:grid;gap:12px;align-content:start;color:var(--text)}
+.token-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;background:var(--surface);border-radius:var(--radius-panel);padding:16px;color:var(--text)}
+.token-head h2{font-size:21px;color:var(--text)}
+.token-sub{color:var(--muted);font-size:13px;margin-top:2px}
+.token-tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.token-tools .btn[aria-pressed="true"]{background:var(--active);color:var(--text);font-weight:600}
+.token-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.token-kpi{background:var(--surface);border-radius:var(--radius-card);padding:12px;color:var(--text)}
+.token-kpi small{display:block;color:var(--muted);font-size:12px}
+.token-kpi b{display:block;font-size:25px;line-height:1.3;color:var(--text)}
+.token-kpi span{font-size:12px;color:var(--muted)}
+.token-tag{display:inline-block;font-size:11px;border-radius:4px;padding:1px 6px;background:var(--active);color:var(--muted)}
+.token-tag.real{color:var(--green)} .token-tag.est{color:var(--amber)} .token-tag.eq{color:var(--blue)}
+.token-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media(max-width:900px){.token-grid{grid-template-columns:1fr}}
+.token-panel{background:var(--surface);border-radius:var(--radius-panel);padding:16px;color:var(--text);min-width:0}
+.token-panel h3{color:var(--text)}
+.token-chart{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--border)}
+.token-bar{flex:1;min-width:4px;border-radius:3px 3px 0 0;background:var(--green)}
+.token-bar.write{background:var(--amber)} .token-bar.ttl-rescued{background:var(--blue)} .token-bar.expired{background:var(--red)}
+.token-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 4px 0 10px;background:var(--green)}
+.token-dot:first-child{margin-left:0}
+.token-dot.write{background:var(--amber)} .token-dot.ttl-rescued{background:var(--blue)} .token-dot.expired{background:var(--red)}
+.token-note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:10px}
+.token-mech{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px;color:var(--text);margin-bottom:11px}
+.token-track{grid-column:1/-1;height:7px;background:var(--active);border-radius:99px;overflow:hidden}
+.token-track div{height:100%;border-radius:99px}
+.token-anomaly{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;font-size:13px;color:var(--text);padding:7px 0;border-bottom:1px solid var(--rule)}
+.token-anomaly span{color:var(--muted);white-space:nowrap}
+.token-anomaly b{color:var(--red);white-space:nowrap}
+.token-scroll{overflow-x:auto}
+.token-table{width:100%;border-collapse:collapse;font-size:13px;color:var(--text)}
+.token-table th{color:var(--muted);font-weight:500;text-align:left;padding:7px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
+.token-table td{padding:9px 6px;border-bottom:1px solid var(--rule);color:var(--text);vertical-align:top}
+.token-table tr[data-token-step]{cursor:pointer}
+.token-table tr[data-token-step]:hover td{background:var(--raised)}
+.token-table tr.sel td{background:var(--active)}
+.token-save{color:var(--green);font-weight:600;white-space:nowrap}
+.token-detail{background:var(--raised);border-left:3px solid var(--link);border-radius:var(--radius-card);padding:12px 14px;font-size:13px;line-height:1.7;color:var(--text);margin-top:12px}

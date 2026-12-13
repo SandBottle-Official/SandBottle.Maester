@@ -76,10 +76,12 @@ describe('server 與端到端', () => {
     const repo = encodeURIComponent(S.g('rev-parse', '--show-toplevel'));
     const base = `http://127.0.0.1:${port}`;
 
-    for (const endpoint of [`/api/view?repo=${repo}`, `/api/stream?repo=${repo}`, '/api/projects']) {
+    for (const endpoint of [`/api/view?repo=${repo}`, `/api/stream?repo=${repo}`, `/api/tokens?repo=${repo}`, '/api/projects']) {
       assert.equal((await fetch(base + endpoint)).status, 403, endpoint);
     }
     assert.equal((await fetch(`${base}/api/projects?key=${key}`)).status, 200);
+    const tokens = await (await fetch(`${base}/api/tokens?repo=${repo}&key=${key}`)).json();
+    assert.equal(tokens.summary.requests, 0);
 
     const page = await fetch(`${base}/`);
     const csp = page.headers.get('content-security-policy') ?? '';

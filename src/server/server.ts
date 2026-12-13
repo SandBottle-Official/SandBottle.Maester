@@ -7,6 +7,7 @@ import { maesterHome, port } from '../core/paths.ts';
 import { openStore, type Store } from '../core/store.ts';
 import type { EventInput } from '../core/types.ts';
 import { buildView } from '../view/build-view.ts';
+import { buildTokenReport } from '../view/token-view.ts';
 import { type AccountLimits, type AgentInfo, nextAgent, nextLimits, pickAgent, withLimits } from './agent.ts';
 import { KEY_HEADER, type Ping, PLUGIN_ROOT, PLUGIN_VERSION, PROTOCOL } from './protocol.ts';
 import { readKey, readProjects } from './projects.ts';
@@ -59,6 +60,14 @@ function send(res: http.ServerResponse, status: number, body: unknown, type = 'a
 function serializedView(repo: string, featureId: string | null) {
   try { return JSON.stringify({ ...buildView(repo, featureId), agent: withLimits(agents.get(repo), limits), statusline: statuslineInstalled() }); }
   catch (error) { return JSON.stringify({ repo, error: messageOf(error) }); }
+}
+
+// Token 儀表板只在打開分頁時讀 DB 計算，不進 SSE 熱路徑，也不回傳任何 transcript 原文
+function tokenReport(repo: string, featureId: string | null) {
+  const store = openStore(repo);
+  if (!store) return { source: 'empty', summary: null, requests: [], steps: [], categories: [], anomalies: [] };
+  try { return buildTokenReport(store, featureId ? Number(featureId) : null); }
+  finally { store.close(); }
 }
 
 function pingBody(): Ping {
@@ -175,13 +184,14 @@ const server = http.createServer((req, res) => {
   if (!LOCAL_HOSTS.has(req.headers.host ?? '')) return send(res, 403, { error: 'forbidden host' });
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
   const repo = url.searchParams.get('repo'), featureId = url.searchParams.get('feature');
-  const isRead = ['/api/projects', '/api/view', '/api/stream'].includes(url.pathname);
+  const isRead = ['/api/projects', '/api/view', '/api/stream', '/api/tokens'].includes(url.pathname);
   if (isRead && !hasKey(url.searchParams.get('key'))) return send(res, 403, { error: 'forbidden' });
   switch (url.pathname) {
     case '/api/ping': return send(res, 200, pingBody());
     case '/api/projects': return send(res, 200, readProjects().map(r => ({ repo: r, name: path.basename(r) })));
     case '/api/view': return isKnownRepo(repo) ? send(res, 200, serializedView(repo, featureId)) : send(res, 404, { error: 'unknown repo' });
     case '/api/stream': return isKnownRepo(repo) ? streamView(req, res, repo, featureId) : send(res, 404, { error: 'unknown repo' });
+    case '/api/tokens': return isKnownRepo(repo) ? send(res, 200, tokenReport(repo, url.searchParams.get('scope') === 'feature' ? featureId : null)) : send(res, 404, { error: 'unknown repo' });
     case '/api/event':
       if (req.method !== 'POST') break;
       if (!isTrustedEventRequest(req)) return send(res, 403, { error: 'forbidden' });
