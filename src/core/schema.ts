@@ -20,7 +20,7 @@ CREATE TABLE rt_docs(id INTEGER PRIMARY KEY, feature_id INTEGER NOT NULL REFEREN
   kind TEXT NOT NULL CHECK(kind IN ('discover','round','codex','candidates','decisionTable','design')), n INTEGER, summary TEXT, created_at TEXT NOT NULL,
   UNIQUE(feature_id, seq));
 CREATE TABLE rt_items(id INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL REFERENCES rt_docs(id), ord INTEGER NOT NULL, section TEXT,
-  who TEXT, name TEXT, text TEXT, why TEXT, chosen INTEGER);
+  who TEXT, name TEXT, text TEXT, why TEXT, chosen INTEGER, mockup TEXT);
 CREATE TABLE rt_responses(item_id INTEGER NOT NULL REFERENCES rt_items(id), ord INTEGER NOT NULL, who TEXT NOT NULL,
   verdict TEXT NOT NULL CHECK(verdict IN ('accept','reject','ask')));
 CREATE TABLE dt_conditions(doc_id INTEGER NOT NULL REFERENCES rt_docs(id), ord INTEGER NOT NULL, label TEXT NOT NULL);
@@ -53,6 +53,7 @@ const UPGRADES: Record<number, string> = {
 const ADDITIVE_COLUMNS: [table: string, column: string, definition: string][] = [
   ['adaptations', 'scope', "TEXT NOT NULL DEFAULT 'repo'"],
   ['adaptations', 'replaces', 'TEXT'],
+  ['rt_items', 'mockup', 'TEXT'],
 ];
 
 function addMissingColumns(connection: DatabaseSync) {

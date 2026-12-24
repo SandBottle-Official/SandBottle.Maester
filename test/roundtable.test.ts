@@ -55,4 +55,12 @@ describe('圓桌紀錄', () => {
     assert.match(text, /全關聯 SQLite/);
     assert.match(text, /git clean 會遺失/);
   });
+
+  test('候選方案附設計稿_view帶回檔名、沒附的不出現', () => {
+    const S = scenario();
+    S.start();
+    S.ok(['doc'], { kind: 'candidates', items: [{ name: '方案 A', summary: '側欄', mockup: '1/a.html' }, { name: '方案 B', summary: '分頁' }] });
+    const [doc] = S.view().roundtable;
+    assert.deepEqual(doc.items, [{ name: '方案 A', summary: '側欄', chosen: false, mockup: '1/a.html' }, { name: '方案 B', summary: '分頁', chosen: false }]);
+  });
 });

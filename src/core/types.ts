@@ -51,7 +51,7 @@ export type StepRow = {
 
 export type DocRow = { id: number; feature_id: number; seq: number; kind: string; n: number | null; summary: string | null; created_at: string };
 
-export type ItemRow = { id: number; doc_id: number; ord: number; section: string | null; who: string | null; name: string | null; text: string | null; why: string | null; chosen: number | null };
+export type ItemRow = { id: number; doc_id: number; ord: number; section: string | null; who: string | null; name: string | null; text: string | null; why: string | null; chosen: number | null; mockup: string | null };
 
 export type EventRow = {
   id: string;
@@ -78,7 +78,7 @@ export type DocInput = {
   kind?: string;
   n?: number | null;
   summary?: string | null;
-  items?: { who?: string; text?: string; name?: string; summary?: string; chosen?: boolean }[];
+  items?: { who?: string; text?: string; name?: string; summary?: string; chosen?: boolean; mockup?: string }[];
   points?: { text?: string; why?: string; responses?: { who: string; verdict: Verdict }[] }[];
   conditions?: string[];
   rules?: DecisionTableRule[];

@@ -417,12 +417,15 @@ function tddStep(v, P) {
 
 const dtTable = dt => `<div style="overflow-x:auto"><table class="dt"><tr><th>Rule</th>${(dt.conditions || []).map(c => `<th>${esc(c)}</th>`).join('')}<th>結果</th></tr>
   ${(dt.rules || []).map(r => `<tr><td>${esc(r.id)}</td>${(r.values || []).map(x => `<td>${esc(x)}</td>`).join('')}<td>${esc(r.action)}</td></tr>`).join('')}</table></div>`;
+// 設計稿：空的 sandbox 讓它不能跑 script、也碰不到工作台（key）
+const mockupUrl = file => `/mockups/${encodeURIComponent(KEY)}/${encodeURIComponent(REPO)}/${String(file).split('/').map(encodeURIComponent).join('/')}`;
+const mockupFrame = file => `<iframe class="mockup" sandbox src="${esc(mockupUrl(file))}" title="設計稿"></iframe><a class="note" href="${esc(mockupUrl(file))}" target="_blank" rel="noopener">另開視窗看</a>`;
 const rtNode = (title, body, tile = '') => `<div class="node"><div class="head">${tile}<span class="t">${title}</span></div>${body}</div>`;
 const RT_DOC = {
   discover: f => rtNode('探索', `<div style="white-space:pre-wrap">${esc(f.summary)}</div>`),
   round: f => rtNode(`圓桌會議 ${esc(f.n)}`, (f.items || []).map(i => `<div class="say"><span class="who">${esc(i.who)}</span><div>${esc(i.text)}</div></div>`).join('')),
   codex: f => rtNode(`對抗式審查 ${esc(f.n ?? '')}`, (f.points || []).map((p, i) => `<div class="say"><div><b>第 ${i + 1} 點</b>　${esc(p.text)}</div>${p.why ? `<div class="who">${esc(p.why)}</div>` : ''}<div>${(p.responses || []).map(r => `<span class="verdict ${esc(r.verdict)}">${esc(r.who)}：${esc({ accept: '接受', reject: '駁回', ask: '問你' }[r.verdict] || r.verdict)}</span>`).join('')}</div></div>`).join(''), '<span class="tile ct">Skeptic</span>'),
-  candidates: f => rtNode('候選方案', (f.items || []).map(c => `<div class="say"><b>${esc(c.name)}</b>${c.chosen ? ' <span class="verdict accept">你選的</span>' : ''}<div class="who">${esc(c.summary)}</div></div>`).join('')),
+  candidates: f => rtNode('候選方案', (f.items || []).map(c => `<div class="say"><b>${esc(c.name)}</b>${c.chosen ? ' <span class="verdict accept">你選的</span>' : ''}<div class="who">${esc(c.summary)}</div>${c.mockup ? mockupFrame(c.mockup) : ''}</div>`).join('')),
   decisionTable: f => rtNode('Decision Table', dtTable(f)),
   design: f => rtNode('最終設計', `${f.summary ? `<div style="white-space:pre-wrap">${esc(f.summary)}</div>` : ''}${(f.decisions || []).map(d => `<div class="say"><b>${esc(d.topic)}</b><div>${esc(d.decision)}</div>${d.reason ? `<div class="who">${esc(d.reason)}</div>` : ''}</div>`).join('')}`),
 };

@@ -53,11 +53,11 @@ Document kinds for `doc`:
 { "kind": "discover", "summary": "multi-line plain text" }
 { "kind": "round", "n": 1, "items": [{ "who": "Uncle Bob", "text": "…" }] }
 { "kind": "codex", "n": 1, "points": [{ "text": "counterexample", "why": "why it deserves doubt", "responses": [{ "who": "Fowler", "verdict": "accept" }] }] }
-{ "kind": "candidates", "items": [{ "name": "方案 B", "summary": "…", "chosen": true }] }
+{ "kind": "candidates", "items": [{ "name": "方案 B", "summary": "…", "chosen": true, "mockup": "3/b.html" }] }
 { "kind": "decisionTable", "conditions": ["門市狀態"], "rules": [{ "id": "R2", "values": ["停用"], "action": "拒絕", "gwt": { "given": "…", "when": "…", "then": "…" } }] }
 ```
 
-`kind: "codex"` is the Skeptic review (the stored name is kept for compatibility). `verdict` is `accept`, `reject` or `ask`.
+`kind: "codex"` is the Skeptic review (the stored name is kept for compatibility). `verdict` is `accept`, `reject` or `ask`. `mockup` (optional) is a path under `.maester/mockups/`; the page shows it in a sandboxed frame with scripts blocked.
 
 ## TDD
 

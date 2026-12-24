@@ -45,6 +45,17 @@ describe('server 與端到端', () => {
     const view = await (await fetch(`http://127.0.0.1:${port}/api/view?repo=${repo}&key=${key}`)).json();
     assert.equal(view.state.feature, Fixtures.客戶訂閱);
 
+    fs.mkdirSync(path.join(S.repo, '.maester', 'mockups', '1'), { recursive: true });
+    fs.writeFileSync(path.join(S.repo, '.maester', 'mockups', '1', 'a.html'), '<p>稿</p>');
+    const mockup = (p: string) => fetch(`http://127.0.0.1:${port}/mockups/${p}`);
+    const shown = await mockup(`${key}/${repo}/1/a.html`);
+    assert.equal(shown.status, 200);
+    assert.match(shown.headers.get('content-security-policy') ?? '', /script-src 'none'/);
+    assert.equal(await shown.text(), '<p>稿</p>');
+    assert.equal((await mockup(`wrong/${repo}/1/a.html`)).status, 403);
+    assert.equal((await mockup(`${key}/${repo}/..%2Fmaester.db`)).status, 404);
+    assert.equal((await mockup(`${key}/${repo}/%E0`)).status, 404);
+
     const post = (body: unknown) => fetch(`http://127.0.0.1:${port}/api/event?repo=${repo}`, { method: 'POST', headers: { [KEY_HEADER]: key }, body: JSON.stringify(body) });
     assert.equal((await post({ type: 'approve_design', feature: view.featureId, ctx: { stage: 'roundtable' } })).status, 200);
     const stale = await post({ type: 'tests_ran', feature: view.featureId, ctx: { stage: 'tdd' } });

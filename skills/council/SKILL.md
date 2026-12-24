@@ -120,6 +120,19 @@ When the discussion yields no new major concern, present **2–3** reasonable de
 
 For each: core structure, responsibility boundaries, dependency direction, persistence/external I/O strategy, test strategy, pros and cons, preconditions, and migration cost when legacy changes. Masters may state a preference; the user chooses. No final Decision Table before the choice.
 
+### Screen mockups (when the feature changes what the user sees)
+
+Text alone does not settle a screen; a picture does. When the feature adds or changes UI, each Candidate Design carries a static HTML mockup, shown on the workbench next to it, so the user picks or comments on the screen before any rule is written. When the designs differ only in architecture and share one screen, draw that one screen once.
+
+Keep it cheap:
+
+- Read only the page or component being changed and its stylesheet, never the whole frontend.
+- Put each mockup at `.maester/mockups/<feature id>/<a|b|c>.html` and pass `"mockup": "<feature id>/a.html"` on that candidate item in `maester doc`.
+- **Copy, don't retype, the look**: `cp` the project's real CSS into the same folder and `<link>` it relatively; use the project's real class names and markup patterns. Write new CSS only for what the design adds.
+- Draw only the changed area plus enough surrounding frame to place it; 3 rows of real-looking domain data at most; empty/error states only where the candidates handle them differently.
+- No JavaScript: the page blocks it. Show interaction as side-by-side states.
+- On feedback, `Edit` the existing file; never rewrite a mockup. After the choice, delete the others' files and keep the chosen one as the implementation reference; record its path in the Final Design Summary.
+
 ## Decision Table
 
 After the choice, build the table following [references/decision-table.md](references/decision-table.md). Conditions come from the requirement, the masters, the Skeptic and existing legacy behavior. In addition:
@@ -189,5 +202,7 @@ Only when this feature **changed legacy behavior**, after all Tasks are done; wi
 | Aggregates bolted onto a codebase without them | Describe the present first |
 | Filling in an undefined rule yourself | Make it an Open Question |
 | Coding right after the breakdown | Wait for A or B |
+| UI candidates described only in words | Each gets a mockup the user can see |
+| Mockup restyles the app from scratch | `cp` the real CSS, reuse its classes |
 
 **No elegant pattern outranks confirmed domain behavior.** The masters probe from different angles, the Skeptic tries to overturn the design, the Decision Table turns prose into a verifiable spec, and TDD builds only on what was confirmed.

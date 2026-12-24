@@ -4,11 +4,11 @@ import { touchFeature, writableFeature } from './features.ts';
 import type { AnswerInput, DecisionInput, DecisionOption, DecisionOut, DecisionTableRule, DocInput, DocOut, DocRow, ItemRow, StageInput, Verdict } from './types.ts';
 import { DESIGN_LIST_SECTIONS, DOC_KINDS, isOneOf, RT_STATES } from './vocabulary.ts';
 
-type ItemFields = { section?: string | null; who?: string | null; name?: string | null; text?: string | null; why?: string | null; chosen?: boolean | null };
+type ItemFields = { section?: string | null; who?: string | null; name?: string | null; text?: string | null; why?: string | null; chosen?: boolean | null; mockup?: string | null };
 
 function insertItem(db: Db, docId: number, ord: number, item: ItemFields): number {
-  return db.insert('INSERT INTO rt_items(doc_id, ord, section, who, name, text, why, chosen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    docId, ord, item.section ?? null, item.who ?? null, item.name ?? null, item.text ?? null, item.why ?? null, item.chosen == null ? null : flag(item.chosen));
+  return db.insert('INSERT INTO rt_items(doc_id, ord, section, who, name, text, why, chosen, mockup) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    docId, ord, item.section ?? null, item.who ?? null, item.name ?? null, item.text ?? null, item.why ?? null, item.chosen == null ? null : flag(item.chosen), item.mockup ?? null);
 }
 
 function insertRound(db: Db, docId: number, doc: DocInput) {
@@ -16,7 +16,7 @@ function insertRound(db: Db, docId: number, doc: DocInput) {
 }
 
 function insertCandidates(db: Db, docId: number, doc: DocInput) {
-  (doc.items ?? []).forEach((x, i) => insertItem(db, docId, i, { name: x.name, text: x.summary, chosen: !!x.chosen }));
+  (doc.items ?? []).forEach((x, i) => insertItem(db, docId, i, { name: x.name, text: x.summary, chosen: !!x.chosen, mockup: x.mockup }));
 }
 
 function insertReview(db: Db, docId: number, doc: DocInput) {
@@ -128,7 +128,7 @@ function readDocBody(db: Db, doc: DocRow): Record<string, unknown> {
     case 'round':
       return { items: items().map(i => ({ who: i.who, text: i.text })) };
     case 'candidates':
-      return { items: items().map(i => ({ name: i.name, summary: i.text, chosen: !!i.chosen })) };
+      return { items: items().map(i => ({ name: i.name, summary: i.text, chosen: !!i.chosen, ...(i.mockup ? { mockup: i.mockup } : {}) })) };
     case 'codex':
       return { points: items().map(i => ({ text: i.text, why: i.why,
         responses: db.all<{ who: string; verdict: Verdict }>('SELECT who, verdict FROM rt_responses WHERE item_id = ? ORDER BY ord', i.id).map(r => ({ ...r })) })) };
