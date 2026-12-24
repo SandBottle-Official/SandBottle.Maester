@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0 — 2026-12-24
+
+### Features
+
+- When a feature changes what the user sees, each Candidate Design in the council now comes with a static HTML mockup, shown on the workbench right under that candidate (with 「另開視窗看」), so you pick or comment on the screen before any rule is written. Candidates that share one screen get one mockup.
+- Mockups stay cheap: the AI reads only the page being changed, copies the project's real CSS next to the mockup instead of retyping styles, reuses the project's class names, draws only the changed area with at most three rows of data, and edits the existing file on feedback instead of rewriting it. After the choice, the chosen mockup is kept as the implementation reference and named in the Final Design Summary.
+- Mockups live in `.maester/mockups/` (kept out of git) and are referenced by the optional `mockup` field of a `candidates` item. The page shows them in a sandboxed frame: scripts are blocked and the mockup cannot reach the workbench or its key. The new column is added in place without raising the database version.
+
 ## 1.11.0 — 2026-12-12
 
 ### Features

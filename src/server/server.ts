@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { messageOf, Rejected } from '../core/errors.ts';
-import { maesterHome, port } from '../core/paths.ts';
+import { dataDir, maesterHome, port } from '../core/paths.ts';
 import { openStore, type Store } from '../core/store.ts';
 import type { EventInput } from '../core/types.ts';
 import { buildView } from '../view/build-view.ts';
@@ -173,6 +173,24 @@ function receiveJson(req: http.IncomingMessage, res: http.ServerResponse, repo: 
   req.on('end', () => applyToStore(repo, body, res, apply));
 }
 
+// 設計稿是 AI 產的 HTML：不准跑 script、只准嵌在工作台裡；key 與 repo 放在路徑上，稿裡的相對連結（複製來的 CSS）才找得到
+const MOCKUP_HEADERS = { ...SECURITY_HEADERS, 'content-security-policy': "default-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'none'; frame-ancestors 'self'" };
+
+function serveMockup(pathname: string, res: http.ServerResponse) {
+  let parts: string[];
+  try { parts = pathname.split('/').slice(2).map(decodeURIComponent); } catch { return send(res, 404, 'not found', 'text/plain'); }
+  const [key = '', repo = '', ...rest] = parts;
+  if (!hasKey(key)) return send(res, 403, { error: 'forbidden' });
+  if (!isKnownRepo(repo)) return send(res, 404, { error: 'unknown repo' });
+  const root = path.join(dataDir(repo), 'mockups'), file = path.join(root, ...rest);
+  if (!file.startsWith(root + path.sep)) return send(res, 404, 'not found', 'text/plain');
+  fs.readFile(file, (error, data) => {
+    if (error) return send(res, 404, 'not found', 'text/plain');
+    res.writeHead(200, { ...MOCKUP_HEADERS, 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
 function serveStatic(pathname: string, res: http.ServerResponse) {
   const file = path.join(WEB_ROOT, path.normalize(pathname === '/' ? 'index.html' : pathname.slice(1)));
   if (!file.startsWith(WEB_ROOT + path.sep)) return send(res, 404, 'not found', 'text/plain');
@@ -220,6 +238,7 @@ const server = http.createServer((req, res) => {
       if (!isTrustedEventRequest(req)) return send(res, 403, { error: 'forbidden' });
       return receiveAgent(req, res, isKnownRepo(repo) ? repo : null);
   }
+  if (url.pathname.startsWith('/mockups/')) return serveMockup(url.pathname, res);
   serveStatic(url.pathname, res);
 });
 
