@@ -25,8 +25,10 @@ The CLI is `node <plugin-root>/bin/maester.mjs`; `<plugin-root>` is two director
 | 2 | **Use case test** (sociable unit test) | Application service | Driven ports (gateway/repository) as **mocks** from the project's mocking library | Business rules; domain types are driven out from this layer |
 | 3 | **Narrow integration test** | Driven adapter (repository implementation) | None; a real database (Testcontainers) | Queries, mapping, transaction behavior |
 | 4 | **DI wiring and end-to-end** | The whole composition root | None | Wiring is correct and the path works |
+| UI | **UI component test** | A screen or component in the frontend project | The frontend's API calls stubbed at the HTTP boundary (the framework's HTTP testing module or the project's mocking library) | The chosen mockup's states (loaded, empty, error, forbidden), user actions send the right request, server errors are shown in domain words |
 
 - Task 00 of a plan is infrastructure; Task 01 is always a contract test.
+- UI Tasks come after the backend Tasks whose API they call, so the stubbed requests and responses copy a contract that already has a test. The chosen mockup in `.maester/mockups/` is the reference: same structure and wording, the project's real components and CSS. A plan with only screens starts with UI Tasks.
 - From the Decision Table: business Rules and their Given/When/Then → use case tests; authorization, envelope and error mapping → contract tests; persistence semantics → narrow integration tests.
 - Domain types get no solitary unit tests, except pure calculations with many combinations (money, periods, date boundaries and similar value objects) where testing through the use case would explode the fixtures.
 - Test doubles are **mocks** (Moq, Mockito, `vi.fn`…), stubbed per scenario; never hand-write in-memory Fakes. A mock answers only what the scenario sets up, so the test shows which port behavior the rule depends on.

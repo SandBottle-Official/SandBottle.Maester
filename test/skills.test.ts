@@ -68,6 +68,13 @@ describe('skills', () => {
     assert.match(forge, /Temporary decisions expire/);
   });
 
+  test('Task拆解涵蓋整份設計_畫面與各repo都有Task或列為不在這次Task', () => {
+    const council = skillText('council');
+    assert.match(council, /Cover the whole design/);
+    assert.match(council, /不在這次 Task/);
+    assert.match(skillText('forge'), /\*\*UI component test\*\*/);
+  });
+
   test('state_spec_lists_every_cli_command', () => {
     const spec = fs.readFileSync(path.join(SKILLS_ROOT, 'open', 'references', 'state-spec.md'), 'utf8');
     for (const command of COMMAND_NAMES) assert.match(spec, new RegExp(`\`maester ${command}\\b`), command);

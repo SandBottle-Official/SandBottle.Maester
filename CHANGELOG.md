@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0 — 2026-12-28
+
+### Changes
+
+- The council's Task breakdown now covers the whole design, not only the backend it starts from. Before the preview, every repo or service the design changes, every integration between them and every chosen mockup screen is mapped to Tasks; whatever is left out is listed under 「不在這次 Task」 with its reason, in the preview and in the question on the page, so approving the breakdown shows what will not be built. Previously a design with screens and several services could be split into backend-only Tasks without saying so.
+- Forge has a UI layer: a **UI component test** per screen, with the frontend's API calls stubbed at the HTTP boundary, checking the chosen mockup's states (loaded, empty, error, forbidden), the requests user actions send and how server errors are shown. UI Tasks come after the backend Tasks whose API they call, and the chosen mockup in `.maester/mockups/` is their reference.
+
 ## 1.12.0 — 2026-12-24
 
 ### Features

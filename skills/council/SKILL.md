@@ -162,6 +162,7 @@ Rhythm, layer order, who writes production code and when to commit all follow **
 - Each Task is a **cohesive behavior slice** naming the Rules it covers and its main test layer.
 - Task titles state the Rule range and observable behavior, e.g. `Task 03 — R3 重複確認回傳既有確認編號`; never `Add test`, `Fix code`, `Red`, `Green`.
 - No Task may be "the whole feature"; split beyond about 15 tests or three layers.
+- **Cover the whole design.** Before the preview, map every part of the Final Design Summary to Tasks: each repo, service or app it changes, each integration between them, and each chosen mockup screen. A screen becomes UI Tasks (forge's UI layer), placed after the backend Tasks whose API it calls; an integration becomes Tasks in the repo that calls the other. A part left out is listed under 「不在這次 Task」 with its reason; never drop one silently, because the user approves the breakdown by what it shows.
 
 Preview the list first:
 
@@ -171,6 +172,10 @@ Task 00 — Characterization：捕捉現有訂單確認行為
 Task 01 — 契約：POST /orders/{id}/confirm 的路由、授權與錯誤映射
 Task 02 — R1／R2 訂單確認：已付款可確認、未付款拒絕
 ...
+Task 07 — UI：訂單確認畫面（依 .maester/mockups/3/a.html）
+
+不在這次 Task（設計有、這次不做）：
+- 出貨服務接收確認事件：等出貨服務的佇列上線（使用者 d12 決定延後）
 
 你要：
 A) 先檢視設計與 Task 計畫
@@ -178,6 +183,8 @@ B) 直接從 Task 00 開始
 ```
 
 **Never start implementing after the breakdown**; wait for A or B.
+
+When the breakdown is asked with `maester ask`, the question text carries the same Task list and the 「不在這次 Task」 list, so the choice on the page shows what is left out. Nothing left out → say 「設計的每個部分都有 Task」.
 
 Both start with `maester plan` (each Task's scope, Rules covered and test layer), then `maester tdd`. Plans and progress live only in `maester.db`; no markdown, no committed plan.
 
@@ -203,6 +210,7 @@ Only when this feature **changed legacy behavior**, after all Tasks are done; wi
 | Filling in an undefined rule yourself | Make it an Open Question |
 | Coding right after the breakdown | Wait for A or B |
 | UI candidates described only in words | Each gets a mockup the user can see |
+| Tasks cover only the backend of a design with screens or several repos | Every screen, repo and integration gets Tasks or a line in 「不在這次 Task」 |
 | Mockup restyles the app from scratch | `cp` the real CSS, reuse its classes |
 
 **No elegant pattern outranks confirmed domain behavior.** The masters probe from different angles, the Skeptic tries to overturn the design, the Decision Table turns prose into a verifiable spec, and TDD builds only on what was confirmed.
